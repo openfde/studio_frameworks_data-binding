@@ -11747,6 +11747,7 @@
 		<method name="&lt;init>()V" />
 		<field name="CAMERA_FACING_BACK" />
 		<field name="CAMERA_FACING_FRONT" />
+		<field name="CAMERA_FACING_EXTERNAL" />
 		<field name="canDisableShutterSound" since="17" />
 		<field name="facing" />
 		<field name="orientation" />
