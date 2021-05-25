@@ -117,6 +117,11 @@ data class GenClassInfoLog(
             val modulePackage : String,
             @SerializedName("variables") //  var name -> type
             val variables: Map<String, String>,
+            // true if this is generated for a merge layout in at least 1
+            // configuration. This field is nullable for backwards
+            // compatibility.
+            @SerializedName("merge")
+            val merge: Boolean?,
             val implementations : Set<GenClassImpl>
     )
 

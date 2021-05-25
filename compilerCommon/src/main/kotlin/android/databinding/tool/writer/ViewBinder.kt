@@ -76,17 +76,21 @@ data class ViewBinding(
      *
      * @see isRequired
      */
-    val absentConfigurations: List<String>
+    val absentConfigurations: List<String>,
+    /**
+     * True if this ViewBinding is a merge layout
+     */
+    val isMerge: Boolean
 ) {
     init {
         require(id.type == "id") { "ID reference type must be 'id': $id" }
     }
 
-    val isRequired get() = absentConfigurations.isEmpty()
+    val isRequired get() = isMerge || absentConfigurations.isEmpty()
 
     enum class Form {
-        View, Binder
-        // TODO ViewStub
+        View,
+        Binder
     }
 }
 
@@ -96,7 +100,9 @@ data class ResourceReference(val rClassName: ClassName, val type: String, val na
     }
 }
 
-fun BaseLayoutModel.toViewBinder(): ViewBinder {
+fun BaseLayoutModel.toViewBinder(
+    isMergeLayout : (String) -> Boolean
+): ViewBinder {
     val rClassName = ClassName.get(modulePackage, "R")
 
     fun BindingTargetBundle.toBinding(): ViewBinding {
@@ -106,10 +112,11 @@ fun BaseLayoutModel.toViewBinder(): ViewBinder {
         return ViewBinding(
           name = fieldName(this),
           type = parseLayoutClassName(fieldType, baseFileName),
-          form = if (isBinder) ViewBinding.Form.Binder else ViewBinding.Form.View,
+          form = if(isBinder) ViewBinding.Form.Binder else ViewBinding.Form.View,
           id = idReference,
           presentConfigurations = present,
-          absentConfigurations = absent
+          absentConfigurations = absent,
+          isMerge = includedLayout != null && isMergeLayout(includedLayout)
         )
     }
 

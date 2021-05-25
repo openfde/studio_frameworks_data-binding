@@ -212,13 +212,16 @@ class BaseLayoutBinderWriter(val model: BaseLayoutModel, val libTypes: LibTypes)
     }
 
     fun generateClassInfo(): GenClassInfoLog.GenClass {
+        val implementations = model.generateImplInfo()
         return GenClassInfoLog.GenClass(
                 qName = binderTypeName.toString(),
                 modulePackage = model.modulePackage,
                 variables = model.variables.associate {
                     Pair(it.name, it.type.toTypeName(libTypes, model.importsByAlias).toString())
                 },
-                implementations = model.generateImplInfo())
+                merge = implementations.any { it.merge },
+                implementations = implementations
+        )
     }
 
     private fun createVariableFields(): List<FieldSpec> {

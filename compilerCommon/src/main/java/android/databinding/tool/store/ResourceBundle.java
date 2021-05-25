@@ -148,6 +148,11 @@ public class ResourceBundle implements Serializable {
                         .layoutName(key)
                         .modulePackage(value.getModulePackage())
                         .interfaceQName(value.getQName())
+                        .merge(
+                            // this is not set before 7.0 hence we accept null values
+                            // here, default to false
+                            value.getMerge() != null && value.getMerge()
+                        )
                     .build()));
     }
 
@@ -178,6 +183,28 @@ public class ResourceBundle implements Serializable {
 
     public Map<String, List<LayoutFileBundle>> getAllLayoutBundles() {
         return mLayoutBundles;
+    }
+
+    /**
+     * Returns true if there is at least 1 layout file with the given name that has a root merge
+     * tag.
+     */
+    public boolean isMergeLayout(String baseFileName) {
+        // check layouts in this compilation
+        List<LayoutFileBundle> layoutFileBundles = mLayoutBundles.get(baseFileName);
+        if (layoutFileBundles != null) {
+            for(LayoutFileBundle bundle: layoutFileBundles) {
+                if (bundle.isMerge()) {
+                    return true;
+                }
+            }
+        }
+        // check dependency layouts
+        IncludedLayout includedLayout = mDependencyBinders.get(baseFileName);
+        if (includedLayout != null) {
+            return includedLayout.layoutName.equals(baseFileName);
+        }
+        return false;
     }
 
     public String getAppPackage() {
@@ -1196,19 +1223,22 @@ public class ResourceBundle implements Serializable {
         public final String layoutName;
         public final String modulePackage;
         public final String interfaceQName;
+        public final Boolean merge;
 
 
         private IncludedLayout(String layoutName, String modulePackage,
-            String interfaceQName) {
+            String interfaceQName, Boolean merge) {
             this.layoutName = layoutName;
             this.modulePackage = modulePackage;
             this.interfaceQName = interfaceQName;
+            this.merge = merge;
         }
 
         private static class Builder {
             private String mLayoutName;
             private String mModulePackage;
             private String mInterfaceQName;
+            private boolean mMerge;
 
             Builder layoutName(String layoutName) {
                 mLayoutName = layoutName;
@@ -1225,11 +1255,17 @@ public class ResourceBundle implements Serializable {
                 return this;
             }
 
+            Builder merge(boolean merge) {
+                mMerge = merge;
+                return this;
+            }
+
             public IncludedLayout build() {
                 return new IncludedLayout(
                     mLayoutName,
                     mModulePackage,
-                    mInterfaceQName
+                    mInterfaceQName,
+                    mMerge
                 );
             }
         }

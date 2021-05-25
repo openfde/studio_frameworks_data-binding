@@ -46,7 +46,8 @@ fun ViewBinder.generatedClassInfo() = GenClassInfoLog.GenClass(
     qName = generatedTypeName.toString(),
     modulePackage = generatedTypeName.packageName(),
     variables = emptyMap(),
-    implementations = emptySet()
+    implementations = emptySet(),
+    merge = rootNode == RootNode.Merge
 )
 
 private class JavaFileGenerator(
@@ -246,7 +247,9 @@ private class JavaFileGenerator(
         /** Non-null when error-handling is being generated. */
         val id: String?
 
-        val hasRequiredBindings = nonRootBindings.any { it.isRequired }
+        // merge layouts might have ids but they get stripped at runtime hence we should not
+        // generate missing id code for them.
+        val hasRequiredBindings = nonRootBindings.any { it.isRequired && !it.isMerge }
         if (hasRequiredBindings) {
             addComment("The body of this method is generated in a way you would not otherwise write.")
             addComment("This is done to optimize the compiled bytecode for size and performance.")
@@ -272,8 +275,9 @@ private class JavaFileGenerator(
                 ViewBinding.Form.View -> binding.type
                 ViewBinding.Form.Binder -> ANDROID_VIEW
             }
-            val viewInitializer = if (binding === rootBinding) {
+            val viewInitializer = if (binding === rootBinding || binding.isMerge) {
                 // If this corresponds to the root binding, we can re-use the input View argument.
+                // if it is a merge, we'll initialize it with our root view.
                 rootParam.asViewReference(viewType)
             } else if (hasRequiredBindings) {
                 // Place the id value first into the local in case it's needed for error handling.
@@ -288,7 +292,7 @@ private class JavaFileGenerator(
             }
             addStatement("$T $viewName = $L", viewType, viewInitializer)
 
-            if (binding.isRequired && binding !== rootBinding) {
+            if (binding.isRequired && !binding.isMerge && binding !== rootBinding) {
                 beginControlFlow("if ($viewName == null)")
                 addStatement("break missingId")
                 endControlFlow()

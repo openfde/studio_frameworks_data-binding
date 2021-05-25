@@ -61,7 +61,7 @@ class BaseDataBinder(val input : LayoutInfoInput, val getRPackage: ((String, Str
         val layoutBindings = resourceBundle.allLayoutFileBundlesInSource
             .groupBy(LayoutFileBundle::getFileName).toSortedMap()
 
-        layoutBindings.forEach { layoutName, variations ->
+        layoutBindings.forEach { (layoutName, variations) ->
             val layoutModel = BaseLayoutModel(variations, getRPackage)
 
             val javaFile: JavaFile
@@ -79,7 +79,7 @@ class BaseDataBinder(val input : LayoutInfoInput, val getRPackage: ((String, Str
                     "View binding is not enabled but found non-data binding layouts: $variations"
                 }
 
-                val viewBinder = layoutModel.toViewBinder()
+                val viewBinder = layoutModel.toViewBinder(resourceBundle::isMergeLayout)
                 javaFile = viewBinder.toJavaFile(useLegacyAnnotations = !useAndroidX)
                 classInfo = viewBinder.generatedClassInfo()
             }
