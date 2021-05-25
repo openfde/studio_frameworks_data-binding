@@ -34,6 +34,7 @@ import com.google.common.base.Strings;
 import org.antlr.v4.runtime.ANTLRInputStream;
 import org.antlr.v4.runtime.CommonTokenStream;
 import org.antlr.v4.runtime.ParserRuleContext;
+import org.antlr.v4.runtime.RuleContext;
 import org.apache.commons.io.FileUtils;
 import org.mozilla.universalchardet.UniversalDetector;
 import org.w3c.dom.Document;
@@ -285,7 +286,8 @@ public final class LayoutFileParser {
             }
             final ResourceBundle.BindingTargetBundle bindingTargetBundle =
                     bundle.createBindingTarget(id, viewName, true, tag, originalTag,
-                            new Location(parent));
+                            new Location(parent),
+                            findClosestGrandParentIdIfNecessary(parent));
             nodeTagMap.put(parent, tag);
             bindingTargetBundle.setIncludedLayout(includedLayoutName);
 
@@ -317,8 +319,32 @@ public final class LayoutFileParser {
         for (XMLParser.ElementContext elm : otherElementsWithIds) {
             final String id = attributeMap(elm).get("android:id");
             final String className = getViewName(elm);
-            bundle.createBindingTarget(id, className, true, null, null, new Location(elm));
+            bundle.createBindingTarget(
+                    id, className, true, null, null, new Location(elm),
+                    findClosestGrandParentIdIfNecessary(elm));
         }
+    }
+
+    @Nullable
+    private static String findClosestGrandParentIdIfNecessary(
+            XMLParser.ElementContext elm
+    ) {
+        final String tag = elm.elmName.getText();
+        if (!"include".equals(tag) && !"merge".equals(tag)) {
+            return null;
+        }
+        RuleContext current = elm.parent;
+        while(current != null) {
+            if (current instanceof XMLParser.ElementContext) {
+                XMLParser.ElementContext element = (XMLParser.ElementContext) current;
+                XMLParser.AttributeContext attribute = findAttribute(element, "android:id");
+                if (attribute != null) {
+                    return escapeQuotes(attribute.attrValue.getText(), true);
+                }
+            }
+            current = current.parent;
+        }
+        return null;
     }
 
     private static String getViewName(XMLParser.ElementContext elm) {

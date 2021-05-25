@@ -148,6 +148,11 @@ public class ResourceBundle implements Serializable {
                         .layoutName(key)
                         .modulePackage(value.getModulePackage())
                         .interfaceQName(value.getQName())
+                        .merge(
+                            // this is not set before 7.0 hence we accept null values
+                            // here, default to false
+                            value.getMerge() != null && value.getMerge()
+                        )
                     .build()));
     }
 
@@ -178,6 +183,28 @@ public class ResourceBundle implements Serializable {
 
     public Map<String, List<LayoutFileBundle>> getAllLayoutBundles() {
         return mLayoutBundles;
+    }
+
+    /**
+     * Returns true if there is at least 1 layout file with the given name that has a root merge
+     * tag.
+     */
+    public boolean isMergeLayout(String baseFileName) {
+        // check layouts in this compilation
+        List<LayoutFileBundle> layoutFileBundles = mLayoutBundles.get(baseFileName);
+        if (layoutFileBundles != null) {
+            for(LayoutFileBundle bundle: layoutFileBundles) {
+                if (bundle.isMerge()) {
+                    return true;
+                }
+            }
+        }
+        // check dependency layouts
+        IncludedLayout includedLayout = mDependencyBinders.get(baseFileName);
+        if (includedLayout != null) {
+            return includedLayout.merge;
+        }
+        return false;
     }
 
     public String getAppPackage() {
@@ -433,11 +460,11 @@ public class ResourceBundle implements Serializable {
                             String include = includes.get(viewType.getKey());
                             if (include == null) {
                                 bundle.createBindingTarget(viewType.getKey(), viewType.getValue(),
-                                        false, null, null, null);
+                                        false, null, null, null, null);
                             } else {
                                 BindingTargetBundle bindingTargetBundle = bundle
                                         .createBindingTarget(
-                                                viewType.getKey(), null, false, null, null, null);
+                                                viewType.getKey(), null, false, null, null, null, null);
                                 bindingTargetBundle.setIncludedLayout(include);
                                 bindingTargetBundle.setInterfaceType(viewType.getValue());
                             }
@@ -701,9 +728,12 @@ public class ResourceBundle implements Serializable {
         }
 
         public BindingTargetBundle createBindingTarget(String id, String viewName,
-                boolean used, String tag, String originalTag, Location location) {
+                boolean used, String tag, String originalTag, Location location,
+                // only used for <include> tags
+                @Nullable String closestGrandParentId) {
+
             BindingTargetBundle target = new BindingTargetBundle(id, viewName, used, tag,
-                    originalTag, location);
+                    originalTag, location, closestGrandParentId);
             mBindingTargetBundles.add(target);
             return target;
         }
@@ -1007,19 +1037,29 @@ public class ResourceBundle implements Serializable {
         public Location mLocation;
         private String mInterfaceType;
         private String mModulePackage;
+        /**
+         * Available only for &lt;include&gt; tags.
+         * When an include tag refers to a merge layout, we'll use closestGrandParentId to find
+         * its container.
+         */
+        @XmlElement(name = "closestGrandParentId", required = false)
+        @Nullable
+        public String mClosestGrandParentId;
 
         // For XML serialization
         public BindingTargetBundle() {
         }
 
         public BindingTargetBundle(String id, String viewName, boolean used,
-                String tag, String originalTag, Location location) {
+                String tag, String originalTag, Location location,
+                @Nullable String closestGrandParentId) {
             mId = id;
             mViewName = viewName;
             mUsed = used;
             mTag = tag;
             mOriginalTag = originalTag;
             mLocation = location;
+            mClosestGrandParentId = closestGrandParentId;
         }
 
         public void addBinding(String name, String expr, boolean isTwoWay, Location location,
@@ -1196,19 +1236,22 @@ public class ResourceBundle implements Serializable {
         public final String layoutName;
         public final String modulePackage;
         public final String interfaceQName;
+        public final Boolean merge;
 
 
         private IncludedLayout(String layoutName, String modulePackage,
-            String interfaceQName) {
+            String interfaceQName, Boolean merge) {
             this.layoutName = layoutName;
             this.modulePackage = modulePackage;
             this.interfaceQName = interfaceQName;
+            this.merge = merge;
         }
 
         private static class Builder {
             private String mLayoutName;
             private String mModulePackage;
             private String mInterfaceQName;
+            private boolean mMerge;
 
             Builder layoutName(String layoutName) {
                 mLayoutName = layoutName;
@@ -1225,11 +1268,17 @@ public class ResourceBundle implements Serializable {
                 return this;
             }
 
+            Builder merge(boolean merge) {
+                mMerge = merge;
+                return this;
+            }
+
             public IncludedLayout build() {
                 return new IncludedLayout(
                     mLayoutName,
                     mModulePackage,
-                    mInterfaceQName
+                    mInterfaceQName,
+                    mMerge
                 );
             }
         }

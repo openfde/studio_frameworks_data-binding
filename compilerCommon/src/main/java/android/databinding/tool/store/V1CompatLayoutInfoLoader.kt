@@ -67,6 +67,7 @@ class V1CompatLayoutInfoLoader {
                                     keySelector = { it.name },
                                     valueTransform = { it.type }
                             ),
+                            merge = bundle.isMerge,
                             // just ignored because we won't use it.
                             implementations = emptySet()
                     ))

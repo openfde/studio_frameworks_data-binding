@@ -229,7 +229,9 @@ class LayoutInfoInputTest {
                                 merge = false,
                                 qualifiedName = "com.Baz.Impl"
                         )
-                ))
+                ),
+                merge = false
+        )
         libClassInfoLog.addMapping("baz", bazClass)
         val libInfo = File(dependencyClassFolder,
                 "com.baz." + DataBindingBuilder.BINDING_CLASS_LIST_SUFFIX)
@@ -273,6 +275,7 @@ class LayoutInfoInputTest {
                         "var1" to "Int",
                         "var2" to "String"),
                 modulePackage = "x.y",
+                merge = false,
                 implementations = setOf(GenClassInfoLog.GenClassImpl(
                         tag = "foo",
                         merge = false,
@@ -359,6 +362,7 @@ class LayoutInfoInputTest {
         return GenClassInfoLog.GenClass(qName = qName,
                 variables = variables,
                 modulePackage = "android.x",
+                merge = false,
                 implementations = setOf(
                         GenClassInfoLog.GenClassImpl(
                                 tag = "foo",

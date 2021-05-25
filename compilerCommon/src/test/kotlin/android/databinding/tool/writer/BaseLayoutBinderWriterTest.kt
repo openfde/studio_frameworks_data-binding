@@ -48,7 +48,7 @@ class BaseLayoutBinderWriterTest {
             </layout>
             """.trimIndent())
 
-        val model = layouts.parse().getValue("example")
+        val model = layouts.parse()["example"] ?: error("missing resource")
         val writer = BaseLayoutBinderWriter(model, LibTypes(true))
         writer.write().assert {
             contains("""

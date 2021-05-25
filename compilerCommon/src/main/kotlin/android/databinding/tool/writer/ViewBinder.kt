@@ -67,6 +67,9 @@ data class ViewBinding(
     val name: String,
     val type: ClassName,
     val form: Form,
+    /**
+     * For <include> tags that refer to merge items, this might be container view's id
+     */
     val id: ResourceReference,
     /** Layout folders that this view is present in. */
     val presentConfigurations: List<String>,
@@ -76,7 +79,11 @@ data class ViewBinding(
      *
      * @see isRequired
      */
-    val absentConfigurations: List<String>
+    val absentConfigurations: List<String>,
+    /**
+     * True if this ViewBinding is a merge layout
+     */
+    val isIncludeMerge: Boolean
 ) {
     init {
         require(id.type == "id") { "ID reference type must be 'id': $id" }
@@ -85,8 +92,8 @@ data class ViewBinding(
     val isRequired get() = absentConfigurations.isEmpty()
 
     enum class Form {
-        View, Binder
-        // TODO ViewStub
+        View,
+        Binder
     }
 }
 
@@ -96,20 +103,37 @@ data class ResourceReference(val rClassName: ClassName, val type: String, val na
     }
 }
 
-fun BaseLayoutModel.toViewBinder(): ViewBinder {
+fun BaseLayoutModel.toViewBinder(
+    isMergeLayout : (String) -> Boolean
+): ViewBinder {
     val rClassName = ClassName.get(modulePackage, "R")
 
     fun BindingTargetBundle.toBinding(): ViewBinding {
-        val idReference = id.parseXmlResourceReference().toResourceReference(rClassName, getRPackage)
         val (present, absent) = layoutConfigurationMembership(this)
 
+        val includesMergeLayout = includedLayout != null && isMergeLayout(includedLayout)
+        val idReference = if (includesMergeLayout) {
+            val containerId = mClosestGrandParentId
+            check(containerId != null) {
+                """
+                Included layout ($includedLayout) has a <merge> tag at the root. When the view is
+                 inflated, the id on the <include> tag will be stripped. You need to have a parent
+                 view for this include for ViewBinding to find it.
+                 Alternatively, you can also remove the id from this include if it is not necessary.
+                """.trimIndent()
+            }
+            containerId.parseXmlResourceReference().toResourceReference(rClassName, getRPackage)
+        } else {
+            id.parseXmlResourceReference().toResourceReference(rClassName, getRPackage)
+        }
         return ViewBinding(
           name = fieldName(this),
           type = parseLayoutClassName(fieldType, baseFileName),
-          form = if (isBinder) ViewBinding.Form.Binder else ViewBinding.Form.View,
+          form = if(isBinder) ViewBinding.Form.Binder else ViewBinding.Form.View,
           id = idReference,
           presentConfigurations = present,
-          absentConfigurations = absent
+          absentConfigurations = absent,
+          isIncludeMerge = includesMergeLayout
         )
     }
 
@@ -117,6 +141,32 @@ fun BaseLayoutModel.toViewBinder(): ViewBinder {
         .filter { it.id != null }
         .filter { it.viewName != "merge" } // <merge> can have ID but it's ignored at runtime.
         .map { it.toBinding() }
+    // check for <include> binding targets that include a merge layout.
+    // if two refer to the same layout, it is an error as we'll inflate that included merge
+    // binding with the root layout (hence both will find the same view)
+
+    val includedMergeLayouts = sortedTargets.filter {
+        it.includedLayout != null && isMergeLayout(it.includedLayout)
+    }.groupBy {
+        it.includedLayout
+    }
+//    includedMergeLayouts.forEach { (includedLayoutName, bindingTargets) ->
+//        check (bindingTargets.size < 2 || bindingTargets.none { it.id != null }) {
+//            // check none has an id (hence won't be used)
+//            // if at least 1 has an id, we need to throw an error as merge bindings are inflated
+//            // with current layout's root
+//
+//        }
+//    }
+//    check(includedMergeTargets.none { it.value.size > 1 }) {
+//        """
+//        You cannot have two or more includes in the same layout when the included layout has a
+//        root merge that.
+//        <merge> layouts do not have a root element. The id assigned to the <include> tag is dropped
+//        at runtime and ViewBinding uses the root layout to inflate the generated merge binding.
+//
+//        """.trimIndent()
+//    }
     val rootNode = parseRootNode(rClassName, bindings)
     return ViewBinder(
         generatedTypeName = ClassName.get(bindingClassPackage, bindingClassName),

@@ -19,6 +19,7 @@ package android.databinding.tool.writer
 import android.databinding.tool.LayoutResourceRule
 import android.databinding.tool.assert
 import android.databinding.tool.processing.ErrorMessages.FOUND_LAYOUT_BUT_NOT_ENABLED
+import android.databinding.tool.processing.ErrorMessages.MULTIPLE_INCLUDES_FOR_MERGE_LAYOUT
 import android.databinding.tool.processing.ScopedException
 import com.google.common.truth.Truth.assertThat
 import org.junit.Assert.fail
@@ -45,8 +46,7 @@ class ViewBinderGenerateJavaTest {
             <LinearLayout />
             """.trimIndent())
 
-        val model = layouts.parse().getValue("example")
-        model.toViewBinder().toJavaFile().assert {
+        layouts.parse().getViewBinder("example").toJavaFile().assert {
             contains("""
                 |  /**
                 |   * This binding is not available in all configurations.
@@ -71,8 +71,7 @@ class ViewBinderGenerateJavaTest {
     @Test fun zeroBindingsDoesNotGenerateErrorHandling() {
         layouts.write("example", "layout", "<View />")
 
-        val model = layouts.parse().getValue("example")
-        model.toViewBinder().toJavaFile().assert {
+        layouts.parse().getViewBinder("example").toJavaFile().assert {
             parsesAs("""
                 |package com.example.databinding;
                 |
@@ -145,8 +144,7 @@ class ViewBinderGenerateJavaTest {
             <LinearLayout />
             """.trimIndent())
 
-        val model = layouts.parse().getValue("example")
-        model.toViewBinder().toJavaFile().assert {
+        layouts.parse().getViewBinder("example").toJavaFile().assert {
             parsesAs("""
                 |package com.example.databinding;
                 |
@@ -221,8 +219,7 @@ class ViewBinderGenerateJavaTest {
             </LinearLayout>
             """.trimIndent())
 
-        val model = layouts.parse().getValue("example")
-        model.toViewBinder().toJavaFile().assert {
+        layouts.parse().getViewBinder("example").toJavaFile().assert {
             parsesAs("""
                 |package com.example.databinding;
                 |
@@ -340,7 +337,7 @@ class ViewBinderGenerateJavaTest {
                     />
             """.trimIndent())
 
-        assertThat(layouts.parse()).apply {
+        assertThat(layouts.parse().models).apply {
             doesNotContainKey("example1")
             doesNotContainKey("example2")
             doesNotContainKey("example3")
@@ -377,7 +374,7 @@ class ViewBinderGenerateJavaTest {
                     />
             """.trimIndent())
 
-        assertThat(layouts.parse()).apply {
+        assertThat(layouts.parse().models).apply {
             containsKey("example1")
             containsKey("example2")
             containsKey("example3")
@@ -399,10 +396,8 @@ class ViewBinderGenerateJavaTest {
                     />
             """.trimIndent())
 
-        val model = layouts.parse().getValue("example")
-
         // This would create a @Nullable field if the second layout was parsed.
-        model.toViewBinder().toJavaFile().assert {
+        layouts.parse().getViewBinder("example").toJavaFile().assert {
             contains("""
                 |  @NonNull
                 |  public final TextView name;
@@ -413,8 +408,7 @@ class ViewBinderGenerateJavaTest {
     @Test fun mergeRemovesSingleArgumentInflateAndAttachParam() {
         layouts.write("example", "layout", "<merge/>")
 
-        val model = layouts.parse().getValue("example")
-        model.toViewBinder().toJavaFile().assert {
+        layouts.parse().getViewBinder("example").toJavaFile().assert {
             parsesAs("""
                 |package com.example.databinding;
                 |
@@ -468,9 +462,10 @@ class ViewBinderGenerateJavaTest {
         layouts.write("example", "layout-land", "<FrameLayout/>")
         layouts.write("example", "layout-sw600dp", "<FrameLayout/>")
 
-        val model = layouts.parse().getValue("example")
+        val testResources = layouts.parse()
+        val model = testResources["example"] ?: error("missing layout file")
         try {
-            model.toViewBinder()
+            model.toViewBinder(testResources::isMergeLayout)
             fail()
         } catch (e: IllegalStateException) {
             assertThat(e).hasMessageThat().isEqualTo("""
@@ -491,9 +486,7 @@ class ViewBinderGenerateJavaTest {
         layouts.write("example", "layout", "<LinearLayout/>")
         layouts.write("example", "layout-land", "<LinearLayout/>")
 
-        val model = layouts.parse().getValue("example")
-
-        model.toViewBinder().toJavaFile().assert {
+        layouts.parse().getViewBinder("example").toJavaFile().assert {
             contains("""
                 |  public LinearLayout getRoot() {
                 """.trimMargin())
@@ -505,9 +498,7 @@ class ViewBinderGenerateJavaTest {
         layouts.write("example", "layout-land", "<android.widget.LinearLayout/>")
         layouts.write("example", "layout-sw600dp", """<view class="android.widget.LinearLayout"/>""")
 
-        val model = layouts.parse().getValue("example")
-
-        model.toViewBinder().toJavaFile().assert {
+        layouts.parse().getViewBinder("example").toJavaFile().assert {
             contains("""
                 |  public LinearLayout getRoot() {
                 """.trimMargin())
@@ -518,9 +509,7 @@ class ViewBinderGenerateJavaTest {
         layouts.write("example", "layout", "<LinearLayout/>")
         layouts.write("example", "layout-land", "<FrameLayout/>")
 
-        val model = layouts.parse().getValue("example")
-
-        model.toViewBinder().toJavaFile().assert {
+        layouts.parse().getViewBinder("example").toJavaFile().assert {
             contains("""
                 |  public View getRoot() {
                 """.trimMargin())
@@ -534,9 +523,7 @@ class ViewBinderGenerateJavaTest {
             </merge>
             """.trimIndent())
 
-        val model = layouts.parse().getValue("example")
-
-        model.toViewBinder().toJavaFile().assert {
+        layouts.parse().getViewBinder("example").toJavaFile().assert {
             contains("""
                 |  public View getRoot() {
                 """.trimMargin())
@@ -555,8 +542,7 @@ class ViewBinderGenerateJavaTest {
         """.trimIndent())
         layouts.write("example", "layout-land", "<FrameLayout/>")
 
-        val model = layouts.parse().getValue("example")
-        model.toViewBinder().toJavaFile().assert {
+        layouts.parse().getViewBinder("example").toJavaFile().assert {
             contains("""
                 |    View other = ViewBindings.findChildViewById(rootView, R.id.other);
                 |    OtherBinding binding_other = other != null
@@ -574,8 +560,7 @@ class ViewBinderGenerateJavaTest {
                 />
         """.trimIndent())
 
-        val model = layouts.parse().getValue("example")
-        model.toViewBinder().toJavaFile().assert {
+        layouts.parse().getViewBinder("example").toJavaFile().assert {
             contains("View root = rootView;")
         }
     }
@@ -588,8 +573,7 @@ class ViewBinderGenerateJavaTest {
                 />
         """.trimIndent())
 
-        val model = layouts.parse().getValue("example")
-        model.toViewBinder().toJavaFile().assert {
+        layouts.parse().getViewBinder("example").toJavaFile().assert {
             contains("FrameLayout root = (FrameLayout) rootView;")
         }
     }
@@ -608,9 +592,10 @@ class ViewBinderGenerateJavaTest {
                 />
         """.trimIndent())
 
-        val model = layouts.parse().getValue("example")
+        val testResources = layouts.parse()
+        val model = testResources["example"] ?: error("missing layout file")
         try {
-            model.toViewBinder()
+            model.toViewBinder(testResources::isMergeLayout)
         } catch (e: IllegalStateException) {
             assertThat(e).hasMessageThat().isEqualTo("""
                 Configurations for example.xml must agree on the root element's ID.
@@ -634,9 +619,10 @@ class ViewBinderGenerateJavaTest {
         """.trimIndent())
         layouts.write("example", "layout-land", "<FrameLayout/>")
 
-        val model = layouts.parse().getValue("example")
+        val testResources = layouts.parse()
+        val model = testResources["example"] ?: error("missing resource")
         try {
-            model.toViewBinder()
+            model.toViewBinder(testResources::isMergeLayout)
             fail()
         } catch (e: IllegalStateException) {
             assertThat(e).hasMessageThat().isEqualTo("""
@@ -657,9 +643,10 @@ class ViewBinderGenerateJavaTest {
             <layer-list xmlns:android="http://schemas.android.com/apk/res/android"/>
         """.trimIndent())
 
-        val model = layouts.parse().getValue("example")
+        val testResources = layouts.parse()
+        val model = testResources["example"] ?: error("missing layout")
         try {
-            model.toViewBinder()
+            model.toViewBinder(testResources::isMergeLayout)
             fail()
         } catch (e: IllegalArgumentException) {
             assertThat(e).hasMessageThat()
@@ -692,14 +679,12 @@ class ViewBinderGenerateJavaTest {
             </LinearLayout>
         """.trimIndent())
 
-        val fragmentAsRootModel = layouts.parse().getValue("as_root")
-        fragmentAsRootModel.toViewBinder().toJavaFile().assert {
+        layouts.parse().getViewBinder("as_root").toJavaFile().assert {
             contains("View getRoot()")
             doesNotContain("fragment")
         }
 
-        val fragmentAsChildModel = layouts.parse().getValue("as_child")
-        fragmentAsChildModel.toViewBinder().toJavaFile().assert {
+        layouts.parse().getViewBinder("as_child").toJavaFile().assert {
             contains("one")
             doesNotContain("two")
         }
@@ -719,8 +704,7 @@ class ViewBinderGenerateJavaTest {
             </merge>
         """.trimIndent())
 
-        val mergeWithId = layouts.parse().getValue("merge_with_id")
-        mergeWithId.toViewBinder().toJavaFile().assert {
+        layouts.parse().getViewBinder("merge_with_id").toJavaFile().assert {
             doesNotContain("mainContent")
         }
     }
@@ -735,8 +719,34 @@ class ViewBinderGenerateJavaTest {
         try {
             layouts.parse()
             fail()
-        } catch (e: ScopedException) {
+        } catch (e: IllegalStateException) {
             assertThat(e).hasMessageThat().contains(FOUND_LAYOUT_BUT_NOT_ENABLED)
+        }
+    }
+
+    @Test fun multipleMergeToTheSameLayout() {
+        layouts.write("merge_layout", "layout", """
+            <merge  xmlns:android="http://schemas.android.com/apk/res/android">
+                <TextView id="@+id/foo"/>
+            </merge>
+        """.trimIndent())
+        layouts.write("example", "layout", """
+            <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android">
+                <include
+                    layout="@layout/merge_layout"
+                />
+                <include
+                    layout="@layout/merge_layout"
+                />
+            </LinearLayout>
+        """.trimIndent())
+        val testResources = layouts.parse()
+        val model = testResources["example"] ?: error("missing resource")
+        try {
+            model.toViewBinder(testResources::isMergeLayout)
+            fail("view binder production should've failed")
+        } catch (ex: ScopedException) {
+            assertThat(ex).hasMessageThat().contains(MULTIPLE_INCLUDES_FOR_MERGE_LAYOUT)
         }
     }
 }

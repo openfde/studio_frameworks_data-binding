@@ -21,6 +21,9 @@ import android.databinding.tool.store.ResourceBundle
 import android.databinding.tool.store.ResourceBundle.LayoutFileBundle
 import android.databinding.tool.util.RelativizableFile
 import android.databinding.tool.writer.BaseLayoutModel
+import android.databinding.tool.writer.ViewBinder
+import android.databinding.tool.writer.ViewBinding
+import android.databinding.tool.writer.toViewBinder
 import org.junit.rules.TemporaryFolder
 import org.junit.rules.TestRule
 import org.junit.runner.Description
@@ -58,7 +61,7 @@ class LayoutResourceRule(
         layoutFile.writeText(content)
     }
 
-    fun parse(): Map<String, BaseLayoutModel> {
+    fun parse(): TestResources {
         val resourceBundle = ResourceBundle(appPackage, useAndroidX)
         realResDir.walkTopDown().filter { it.isFile }.forEach { file ->
             val strippedFile = File(strippedResDir, file.toRelativeString(realResDir))
@@ -75,9 +78,26 @@ class LayoutResourceRule(
             }
         }
         resourceBundle.validateAndRegisterErrors()
+        return TestResources(resourceBundle)
+    }
 
-        return resourceBundle.allLayoutFileBundlesInSource
-            .groupBy(LayoutFileBundle::getFileName)
-            .mapValues { BaseLayoutModel(it.value, null) }
+    class TestResources(
+        private val resourceBundle: ResourceBundle
+    ) {
+        val models by lazy {
+            resourceBundle.allLayoutFileBundlesInSource
+                .groupBy(LayoutFileBundle::getFileName)
+                .mapValues { BaseLayoutModel(it.value, null) }
+        }
+
+        operator fun get(name:String) = models[name]
+
+        fun getViewBinder(name: String) = checkNotNull(
+            models[name]?.toViewBinder(this::isMergeLayout)
+        ) {
+            "Missing view binder: $name"
+        }
+
+        fun isMergeLayout(baseFileName: String) = resourceBundle.isMergeLayout(baseFileName)
     }
 }
