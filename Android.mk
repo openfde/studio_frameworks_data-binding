@@ -15,7 +15,7 @@
 LOCAL_PATH := $(call my-dir)
 
 my_prebuilt_version := 1.0-rc0
-
+test
 #######################################
 include $(CLEAR_VARS)
 LOCAL_MODULE := databinding-compiler
