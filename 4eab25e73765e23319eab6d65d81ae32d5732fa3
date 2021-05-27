@@ -1,0 +1,30 @@
+{
+  "comments": [
+    {
+      "robotId": "ayeaye",
+      "robotRunId": "AR00000000000011213849",
+      "url": "https://android-build.googleplex.com/builds/treetop/android-review/1719915?revision\u003d2",
+      "fixSuggestions": [],
+      "key": {
+        "uuid": "09675ffe_3dbefa4a",
+        "filename": "compilerCommon/src/main/java/android/databinding/tool/store/ResourceBundle.java",
+        "patchSetId": 2
+      },
+      "lineNbr": 467,
+      "author": {
+        "id": 1757831
+      },
+      "writtenOn": "2021-05-27T00:04:05Z",
+      "side": 1,
+      "message": "Lines longer than 100 characters should be wrapped to improve readability; see https://source.android.com/setup/contribute/code-style#limit-line-length for more details.",
+      "range": {
+        "startLine": 467,
+        "startChar": 0,
+        "endLine": 467,
+        "endChar": 104
+      },
+      "revId": "4eab25e73765e23319eab6d65d81ae32d5732fa3",
+      "serverId": "85c56323-6fa9-3386-8a01-6480fb634889"
+    }
+  ]
+}
