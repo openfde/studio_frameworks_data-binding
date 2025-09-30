@@ -25,7 +25,7 @@ iml_module(
     # do not sort: must match IML order
     deps = [
         "@intellij//:intellij-sdk",
-        "@intellij//:com.intellij.java",
+        "//prebuilts/studio/intellij-sdk:com.intellij.java",
         "//prebuilts/tools/common/m2:junit-4.12[test]",
         "//prebuilts/tools/common/m2:hamcrest-core-1.3[test]",
     ],
@@ -41,7 +41,7 @@ iml_module(
     # do not sort: must match IML order
     deps = [
         "@intellij//:intellij-sdk",
-        "@intellij//:com.intellij.java",
+        "//prebuilts/studio/intellij-sdk:com.intellij.java",
         "//prebuilts/tools/common/m2:junit-4.12[test]",
         "//prebuilts/tools/common/m2:hamcrest-core-1.3[test]",
     ],
@@ -140,7 +140,7 @@ iml_module(
         "//tools/data-binding:compilerCommon.antlr_runtime.shaded",
         "//tools/data-binding:compilerCommon.antlr.shaded",
         "@intellij//:intellij-sdk",
-        "@intellij//:com.intellij.java",
+        "//prebuilts/studio/intellij-sdk:com.intellij.java",
         "//tools/data-binding:studio.baseLibrary",
         "//tools/data-binding:studio.baseLibrarySupport",
         "//tools/base/annotations:studio.android.sdktools.android-annotations",
@@ -272,7 +272,7 @@ iml_module(
         "//tools/data-binding:compilerCommon.antlr_runtime.shaded",
         "//tools/data-binding:compilerCommon.antlr.shaded",
         "@intellij//:intellij-sdk",
-        "@intellij//:com.intellij.java",
+        "//prebuilts/studio/intellij-sdk:com.intellij.java",
         "//tools/adt/idea/.idea/libraries:junit4[test]",
         "//tools/adt/idea/.idea/libraries:kotlin-test[test]",
         "//tools/data-binding:studio.baseLibrary",
